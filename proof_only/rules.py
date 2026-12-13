@@ -1,5 +1,5 @@
 """Domain rules derived from the seed's core_logic."""
-from .models import DomainError
+from .models import DomainError, claim_state
 
 
 CORE_LOGIC = 'report() raises UnprovenClaimRefused when no artifact hash is supplied, and claim_state declares no in-progress member, so unproven work cannot be represented as underway.'
@@ -18,9 +18,19 @@ def validate_price(value: float) -> float:
     return float(value)
 
 
-class RetryRefused(DomainError):
-    """The package refuses this by design."""
+class UnprovenClaimRefused(DomainError):
+    """A completion claim with no artifact hash is refused, not recorded."""
 
 
-def retry(attempts):
-    raise RetryRefused("the first failure was final; no retry path exists")
+def report(artifact_hash: str = "") -> dict:
+    """Record a completion claim.
+
+    A claim carrying no artifact hash has nothing to verify, so it is not done and
+    cannot be represented as done. The refusal is the product.
+    """
+    digest = str(artifact_hash or "").strip()
+    if not digest:
+        raise UnprovenClaimRefused(
+            "no artifact hash supplied; an unproven claim cannot be reported as done"
+        )
+    return {"state": claim_state.PROVEN.value, "artifact_hash": digest}
